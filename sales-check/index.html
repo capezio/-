@@ -348,7 +348,7 @@ function renderColNames() {
 }
 function headerName(f, c) {
   // 데이터 시작 행 바로 위에서부터 위로 올라가며 제목을 찾음
-  for (let r = (cfgA.startRow | 0) - 2; r >= 0; r--) { const t = cellText(f.ws, r, c); if (t) return t; }
+  for (let r = (cfgA.startRow | 0) - 2; r >= 0; r--) { const t = cellText(f.ws, r, c); if (t && t.length < 40 && !/^수정\s*(불가|가능)$/.test(t)) return t; }
   return '';
 }
 document.querySelectorAll('[data-cfg]').forEach(el => el.addEventListener('change', () => {
