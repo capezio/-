@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>판매량 체크</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --line: #e2e5ea; --text: #1d2330; --muted: #6b7280;
+    --accent: #2f6fed; --accent-soft: #e8f0ff; --warn: #b45309; --warn-soft: #fff7e6;
+    --ok: #15803d; --danger: #c0262d; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .step { background: var(--accent); color: #fff; border-radius: 999px; width: 24px; height: 24px;
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .spacer { flex: 1; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--text);
+    border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); color: #fff; }
+  button.link { border: none; background: none; color: var(--danger); padding: 2px 6px; }
+  input[type=text], input[type=number], select, textarea {
+    font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--text); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; background: #fafbfc; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.zero td { color: #a0a6b1; }
+  tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: none; }
+  .plist input[type=text] { width: 100%; }
+  .plist input[type=number] { width: 70px; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+  .drop { border: 2px dashed #c3c9d4; border-radius: var(--radius); padding: 22px 14px; text-align: center;
+    color: var(--muted); cursor: pointer; transition: .15s; background: #fcfcfd; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .drop strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+  .fcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 10px; background: #fff; }
+  .fcard .fname { font-weight: 600; word-break: break-all; }
+  .frow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .frow label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .frow select { max-width: 220px; }
+  .frow input[type=number] { width: 60px; }
+  .stat { font-size: 12.5px; margin-top: 8px; line-height: 1.6; }
+  .stat .ok { color: var(--ok); }
+  .stat .w { color: var(--warn); }
+  .notice { background: var(--warn-soft); color: var(--warn); border-radius: 7px; padding: 8px 12px; margin-top: 10px; font-size: 13px; }
+  .badge { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  details ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); max-height: 160px; overflow: auto; }
+  .big { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .totals { display: flex; gap: 28px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .totals div span { display: block; color: var(--muted); font-size: 12.5px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(20,24,33,.45); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 20px; width: min(640px, 92vw); }
+  .modal textarea { width: 100%; height: 220px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .empty { color: var(--muted); padding: 18px; text-align: center; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>판매량 체크</h1>
+  <p class="sub">대상 상품을 한 번 등록해 두면, 다음부터는 엑셀 파일만 끌어다 놓으면 됩니다. 파일은 이 컴퓨터 안에서만 읽고 외부로 보내지 않습니다.</p>
+
+  <!-- STEP 1: 상품 목록 -->
+  <section class="card">
+    <div class="card-head">
+      <span class="step">1</span><h2>대상 상품 목록</h2>
+      <span class="badge" id="pcount">0개</span>
+      <span class="spacer"></span>
+      <button id="btnAdd">+ 행 추가</button>
+      <button id="btnPaste">엑셀에서 붙여넣기</button>
+      <button id="btnImport">목록 불러오기</button>
+      <button id="btnExportList">목록 저장(엑셀)</button>
+      <button id="btnClear" class="link">전체 삭제</button>
+      <input type="file" id="importInput" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+    <p class="hint" style="margin-top:0">
+      <b>입수</b>는 상품 1건에 들어 있는 낱개 수입니다. 1개입이면 1, 3개입이면 3을 넣습니다. 판매량은 <b>판매수량 × 입수</b>로 환산됩니다.
+      <b>제품명</b>이 같은 상품끼리는 아래 결과에서 낱개 합계로 묶어서 보여줍니다.
+      <b>1번 파일 상품번호</b>는 1번 파일의 번호가 다를 때만 넣으세요. 비워 두면 상품번호를 그대로 씁니다.
+    </p>
+    <div class="scroll">
+      <table class="plist">
+        <thead><tr><th style="width:30%">제품명</th><th style="width:24%">상품번호</th><th style="width:90px">입수</th><th style="width:24%">1번 파일 상품번호 (다를 때만)</th><th></th></tr></thead>
+        <tbody id="plistBody"></tbody>
+      </table>
+    </div>
+    <div id="plistNotice"></div>
+  </section>
+
+  <!-- STEP 2: 파일 -->
+  <section class="card">
+    <div class="card-head"><span class="step">2</span><h2>엑셀 파일 넣기</h2></div>
+    <div class="grid2">
+      <div>
+        <div class="drop" id="dropA" data-slot="A">
+          <strong>1번 파일</strong>
+          파일 1개를 끌어다 놓거나 클릭해서 선택하세요
+        </div>
+        <input type="file" id="inputA" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+        <div id="filesA"></div>
+      </div>
+      <div>
+        <div class="drop" id="dropB" data-slot="B">
+          <strong>2번 + 3번 파일 (합산)</strong>
+          파일 2개를 끌어다 놓거나 클릭해서 선택하세요
+        </div>
+        <input type="file" id="inputB" accept=".xlsx,.xls,.xlsm,.csv" multiple hidden>
+        <div id="filesB"></div>
+      </div>
+    </div>
+    <p class="hint">파일마다 <b>상품번호 열</b>과 <b>수량 열</b>은 자동으로 추천됩니다. 틀리면 바꿔 주세요. 한 번 정한 설정은 같은 양식의 파일을 넣을 때 그대로 다시 적용됩니다.</p>
+  </section>
+
+  <!-- STEP 3: 결과 -->
+  <section class="card">
+    <div class="card-head">
+      <span class="step">3</span><h2>결과</h2>
+      <span class="spacer"></span>
+      <button class="primary" id="btnExport">결과 엑셀로 저장</button>
+    </div>
+    <div id="results"><div class="empty">상품 목록을 등록하고 파일을 넣으면 결과가 여기에 표시됩니다.</div></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="pasteModal">
+  <div class="modal">
+    <h2>엑셀에서 붙여넣기</h2>
+    <p class="hint">엑셀에서 <b>제품명 · 상품번호 · 입수 · (1번 파일 상품번호)</b> 순서의 열을 복사해서 붙여넣으세요. 제목 줄은 있어도 되고 없어도 됩니다. 붙여넣은 행은 기존 목록 뒤에 추가됩니다.</p>
+    <textarea id="pasteArea" placeholder="OO샴푸	A1001	1&#10;OO샴푸	A1003	3"></textarea>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px">
+      <button id="pasteCancel">취소</button>
+      <button class="primary" id="pasteOk">추가</button>
+    </div>
+  </div>
+</div>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+if (typeof XLSX === 'undefined') {
+  document.write('<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>');
+}
+</script>
+<script>
+(() => {
+'use strict';
+const KEY_LIST = 'salesCheck.products.v1';
+const KEY_MAP = 'salesCheck.mappings.v1';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let products = load(KEY_LIST, []);          // [{name, code, pack, code1}]
+let mappings = load(KEY_MAP, {});           // signature -> {headerRow, codeCol, qtyCol}
+const slots = { A: [], B: [] };             // loaded files
+let lastResult = null;
+let fileSeq = 0;
+
+/* ---------- 값 정리 ---------- */
+function normCode(v) {
+  let s = String(v ?? '').replace(/\s+/g, '').toUpperCase();
+  if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, '');
+  if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, '');
+  return s;
+}
+function parseQty(v) {
+  if (typeof v === 'number') return v;
+  const s = String(v ?? '').replace(/[,\s]/g, '');
+  if (s === '') return null;
+  const m = s.match(/^-?\d+(\.\d+)?/);
+  return m ? Number(m[0]) : NaN;
+}
+function packOf(p) { const n = Number(p.pack); return n > 0 ? n : 1; }
+function colLetter(i) { let s = ''; i++; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
+
+/* ---------- 열 자동 인식 ---------- */
+const CODE_KEYS = ['상품번호','상품코드','상품id','제품코드','제품번호','품번','품목코드','sku','productcode','productid','itemcode','상품no','코드'];
+const CODE_EXCLUDE = ['주문','송장','운송','전화','우편','옵션','바코드','거래처','고객','회원'];
+const QTY_KEYS = ['판매수량','주문수량','출고수량','판매량','판매개수','수량','개수','qty','quantity'];
+const QTY_EXCLUDE = ['재고','취소','반품','환불','입수','교환','미출고'];
+const clean = (h) => String(h ?? '').replace(/\s+/g, '').toLowerCase();
+function pickCol(headers, keys, exclude) {
+  const hs = headers.map(clean);
+  for (const k of keys) {
+    const i = hs.findIndex(h => h.includes(k) && !exclude.some(x => h.includes(x)));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+function detectHeaderRow(rows) {
+  let best = -1, bestScore = 0;
+  const lim = Math.min(rows.length, 30);
+  for (let r = 0; r < lim; r++) {
+    const hs = (rows[r] || []).map(clean);
+    let score = 0;
+    if (hs.some(h => CODE_KEYS.some(k => h.includes(k)))) score += 2;
+    if (hs.some(h => QTY_KEYS.some(k => h.includes(k)))) score += 2;
+    score += hs.filter(h => h && isNaN(Number(h))).length * 0.01;
+    if (score > bestScore) { bestScore = score; best = r; }
+  }
+  if (best >= 0 && bestScore >= 2) return best;
+  const first = rows.findIndex(r => (r || []).filter(c => String(c).trim() !== '').length >= 2);
+  return first >= 0 ? first : 0;
+}
+
+/* ---------- 상품 목록 ---------- */
+function saveProducts() { save(KEY_LIST, products); }
+function renderProducts() {
+  const body = $('plistBody');
+  if (!products.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">아직 등록된 상품이 없습니다. “행 추가”나 “엑셀에서 붙여넣기”로 등록하세요.</td></tr>';
+  } else {
+    body.innerHTML = products.map((p, i) => `
+      <tr>
+        <td><input type="text" data-i="${i}" data-k="name" value="${esc(p.name)}" placeholder="예: OO샴푸"></td>
+        <td><input type="text" data-i="${i}" data-k="code" value="${esc(p.code)}" placeholder="예: A1001"></td>
+        <td><input type="number" min="1" data-i="${i}" data-k="pack" value="${esc(p.pack ?? 1)}"></td>
+        <td><input type="text" data-i="${i}" data-k="code1" value="${esc(p.code1)}" placeholder="같으면 비워두기"></td>
+        <td><button class="link" data-del="${i}" title="삭제">삭제</button></td>
+      </tr>`).join('');
+  }
+  $('pcount').textContent = products.length + '개';
+  renderProductNotice();
+}
+function renderProductNotice() {
+  const seen = new Map(), dups = new Set();
+  products.forEach(p => { const c = normCode(p.code); if (!c) return; if (seen.has(c)) dups.add(p.code); seen.set(c, 1); });
+  const noCode = products.filter(p => !normCode(p.code)).length;
+  const msgs = [];
+  if (dups.size) msgs.push(`상품번호가 중복된 상품이 있습니다: ${[...dups].map(esc).join(', ')}. 같은 번호는 한 번만 등록하세요.`);
+  if (noCode) msgs.push(`상품번호가 비어 있는 행 ${noCode}개는 집계에서 빠집니다.`);
+  $('plistNotice').innerHTML = msgs.map(m => `<div class="notice">${m}</div>`).join('');
+}
+$('plistBody').addEventListener('input', (e) => {
+  const t = e.target; if (!t.dataset.k) return;
+  products[+t.dataset.i][t.dataset.k] = t.dataset.k === 'pack' ? t.value : t.value;
+  saveProducts(); renderProductNotice(); scheduleCompute();
+});
+$('plistBody').addEventListener('click', (e) => {
+  const d = e.target.dataset.del; if (d === undefined) return;
+  products.splice(+d, 1); saveProducts(); renderProducts(); compute();
+});
+$('btnAdd').onclick = () => {
+  products.push({ name: '', code: '', pack: 1, code1: '' }); saveProducts(); renderProducts();
+  const inputs = $('plistBody').querySelectorAll('input[data-k=name]'); inputs[inputs.length - 1]?.focus();
+};
+$('btnClear').onclick = () => {
+  if (!products.length || !confirm('상품 목록을 모두 지울까요?')) return;
+  products = []; saveProducts(); renderProducts(); compute();
+};
+function addProductRows(rows) {
+  let added = 0;
+  rows.forEach((r, idx) => {
+    const cells = (r || []).map(c => String(c ?? '').trim());
+    if (!cells.some(Boolean)) return;
+    const [name, code, pack, code1] = cells;
+    if (idx === 0 && /상품번호|제품명|입수|상품코드/.test(cells.join(''))) return; // 제목 줄
+    if (!code && !name) return;
+    const n = parseQty(pack);
+    products.push({ name: name || '', code: code || '', pack: n > 0 ? n : 1, code1: code1 || '' });
+    added++;
+  });
+  saveProducts(); renderProducts(); compute();
+  return added;
+}
+$('btnPaste').onclick = () => { $('pasteArea').value = ''; $('pasteModal').classList.add('show'); $('pasteArea').focus(); };
+$('pasteCancel').onclick = () => $('pasteModal').classList.remove('show');
+$('pasteOk').onclick = () => {
+  const text = $('pasteArea').value;
+  const rows = text.split(/\r?\n/).map(l => l.includes('\t') ? l.split('\t') : l.split(','));
+  const n = addProductRows(rows);
+  $('pasteModal').classList.remove('show');
+  if (!n) alert('추가된 행이 없습니다. 제품명·상품번호·입수 순서로 붙여넣었는지 확인하세요.');
+};
+$('btnImport').onclick = () => $('importInput').click();
+$('importInput').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const wb = await readWorkbook(f);
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+    const n = addProductRows(rows);
+    alert(`${n}개 상품을 추가했습니다.`);
+  } catch (err) { alert('목록 파일을 읽지 못했습니다: ' + err.message); }
+};
+$('btnExportList').onclick = () => {
+  const aoa = [['제품명', '상품번호', '입수', '1번 파일 상품번호']].concat(products.map(p => [p.name, p.code, packOf(p), p.code1 || '']));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '상품목록');
+  XLSX.writeFile(wb, '판매량체크_상품목록.xlsx');
+};
+
+/* ---------- 파일 읽기 ---------- */
+async function readWorkbook(file) {
+  const buf = await file.arrayBuffer();
+  if (/\.csv$/i.test(file.name)) {
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch { text = new TextDecoder('euc-kr').decode(buf); } // 한글 CSV(CP949) 대응
+    return XLSX.read(text.replace(/^﻿/, ''), { type: 'string', raw: true });
+  }
+  return XLSX.read(buf, { type: 'array' });
+}
+function sheetRows(wb, name) {
+  return XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '', blankrows: false });
+}
+function signature(f) { return (f.rows[f.headerRow] || []).map(clean).join('|'); }
+function setupColumns(f, useMemory) {
+  f.headerRow = detectHeaderRow(f.rows);
+  const sig = signature(f);
+  const mem = useMemory && mappings[sig];
+  const headers = f.rows[f.headerRow] || [];
+  if (mem && mem.codeCol < headers.length + 5) {
+    f.codeCol = mem.codeCol; f.qtyCol = mem.qtyCol; f.fromMemory = true;
+  } else {
+    f.codeCol = pickCol(headers, CODE_KEYS, CODE_EXCLUDE);
+    f.qtyCol = pickCol(headers, QTY_KEYS, QTY_EXCLUDE);
+    f.fromMemory = false;
+  }
+}
+function remember(f) {
+  const sig = signature(f);
+  if (!sig.replace(/\|/g, '')) return;
+  mappings[sig] = { codeCol: f.codeCol, qtyCol: f.qtyCol };
+  save(KEY_MAP, mappings);
+}
+async function addFiles(slot, fileList) {
+  const files = [...fileList].filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name));
+  if (!files.length) { alert('엑셀(.xlsx, .xls) 또는 CSV 파일만 넣을 수 있습니다.'); return; }
+  if (slot === 'A') files.splice(1);
+  for (const file of files) {
+    try {
+      const wb = await readWorkbook(file);
+      // 데이터가 있는 첫 시트를 기본으로
+      const sheetName = wb.SheetNames.find(n => sheetRows(wb, n).length > 1) || wb.SheetNames[0];
+      const f = { id: ++fileSeq, name: file.name, wb, sheetName, rows: sheetRows(wb, sheetName) };
+      setupColumns(f, true);
+      if (slot === 'A') slots.A = [f]; else slots.B.push(f);
+    } catch (err) {
+      alert(`“${file.name}” 파일을 읽지 못했습니다.\n${err.message}`);
+    }
+  }
+  renderFiles(); compute();
+}
+function headerOptions(f, selected) {
+  const headers = f.rows[f.headerRow] || [];
+  const width = Math.max(headers.length, ...f.rows.slice(f.headerRow, f.headerRow + 20).map(r => (r || []).length));
+  let html = `<option value="-1"${selected < 0 ? ' selected' : ''}>— 선택 —</option>`;
+  for (let i = 0; i < width; i++) {
+    const h = String(headers[i] ?? '').trim();
+    html += `<option value="${i}"${i === selected ? ' selected' : ''}>${colLetter(i)}열${h ? ': ' + esc(h) : ''}</option>`;
+  }
+  return html;
+}
+function renderFiles() {
+  for (const slot of ['A', 'B']) {
+    const box = $('files' + slot);
+    box.innerHTML = slots[slot].map(f => `
+      <div class="fcard" data-id="${f.id}" data-slot="${slot}">
+        <div style="display:flex; gap:8px; align-items:center">
+          <span class="fname">📄 ${esc(f.name)}</span><span class="spacer"></span>
+          <button class="link" data-act="remove">제거</button>
+        </div>
+        <div class="frow">
+          ${f.wb.SheetNames.length > 1 ? `<label>시트 <select data-act="sheet">${f.wb.SheetNames.map(n => `<option${n === f.sheetName ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+          <label>제목 줄 <input type="number" min="1" data-act="header" value="${f.headerRow + 1}">행</label>
+        </div>
+        <div class="frow">
+          <label>상품번호 열 <select data-act="code">${headerOptions(f, f.codeCol)}</select></label>
+          <label>수량 열 <select data-act="qty">${headerOptions(f, f.qtyCol)}</select></label>
+        </div>
+        <div class="stat" id="stat-${f.id}"></div>
+      </div>`).join('');
+  }
+  const n = slots.B.length;
+  $('dropB').querySelector('strong').textContent = `2번 + 3번 파일 (합산)${n ? ` · ${n}개 들어옴` : ''}`;
+}
+function findFile(el) {
+  const card = el.closest('.fcard'); if (!card) return null;
+  const slot = card.dataset.slot, id = +card.dataset.id;
+  return { slot, f: slots[slot].find(x => x.id === id) };
+}
+for (const slot of ['A', 'B']) {
+  const box = $('files' + slot);
+  box.addEventListener('change', (e) => {
+    const r = findFile(e.target); if (!r) return; const { f } = r; const act = e.target.dataset.act;
+    if (act === 'sheet') { f.sheetName = e.target.value; f.rows = sheetRows(f.wb, f.sheetName); setupColumns(f, true); renderFiles(); }
+    else if (act === 'header') {
+      f.headerRow = Math.max(0, (parseInt(e.target.value, 10) || 1) - 1);
+      const headers = f.rows[f.headerRow] || [];
+      f.codeCol = pickCol(headers, CODE_KEYS, CODE_EXCLUDE); f.qtyCol = pickCol(headers, QTY_KEYS, QTY_EXCLUDE);
+      renderFiles();
+    }
+    else if (act === 'code') { f.codeCol = +e.target.value; remember(f); }
+    else if (act === 'qty') { f.qtyCol = +e.target.value; remember(f); }
+    compute();
+  });
+  box.addEventListener('click', (e) => {
+    if (e.target.dataset.act !== 'remove') return;
+    const r = findFile(e.target); if (!r) return;
+    slots[r.slot] = slots[r.slot].filter(x => x !== r.f); renderFiles(); compute();
+  });
+  const drop = $('drop' + slot), input = $('input' + slot);
+  drop.onclick = () => input.click();
+  input.onchange = () => { addFiles(slot, input.files); input.value = ''; };
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(slot, e.dataTransfer.files); });
+}
+// 칸 밖에 떨어뜨렸을 때 브라우저가 파일을 열어버리지 않게
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+/* ---------- 집계 ---------- */
+function aggregate(f, keyOf) {
+  // keyOf: 상품 → 이 파일에서 찾을 상품번호
+  const index = new Map();
+  products.forEach((p, i) => { const k = normCode(keyOf(p)); if (k && !index.has(k)) index.set(k, i); });
+  const qty = new Array(products.length).fill(0);
+  const res = { qty, rows: 0, matchedRows: 0, unmatched: new Map(), badQty: 0, ready: f.codeCol >= 0 && f.qtyCol >= 0 };
+  if (!res.ready) return res;
+  for (let r = f.headerRow + 1; r < f.rows.length; r++) {
+    const row = f.rows[r] || [];
+    const code = normCode(row[f.codeCol]);
+    if (!code) continue;
+    res.rows++;
+    const q = parseQty(row[f.qtyCol]);
+    const i = index.get(code);
+    if (i === undefined) {
+      const u = res.unmatched.get(code) || { raw: String(row[f.codeCol]).trim(), q: 0, n: 0 };
+      u.n++; if (q > 0) u.q += q; res.unmatched.set(code, u);
+      continue;
+    }
+    if (q === null) continue;
+    if (Number.isNaN(q)) { res.badQty++; continue; }
+    qty[i] += q; res.matchedRows++;
+  }
+  return res;
+}
+function renderStat(f, res) {
+  const el = $('stat-' + f.id); if (!el) return;
+  if (!res.ready) { el.innerHTML = '<span class="w">⚠ 상품번호 열과 수량 열을 선택하세요.</span>'; return; }
+  const missing = products.filter((p, i) => normCode(p.code) && res.qty[i] === 0).length;
+  const um = [...res.unmatched.values()].sort((a, b) => b.q - a.q);
+  el.innerHTML = `
+    ${f.fromMemory ? '<div class="hint">↺ 이전에 저장한 열 설정을 적용했습니다.</div>' : ''}
+    <span class="ok">✔ 데이터 ${fmt(res.rows)}행 중 대상 상품 ${fmt(res.matchedRows)}행을 집계했습니다.</span><br>
+    ${res.badQty ? `<span class="w">⚠ 수량이 숫자가 아닌 행 ${fmt(res.badQty)}개는 제외했습니다.</span><br>` : ''}
+    ${missing ? `<span class="hint">목록 상품 중 ${missing}개는 이 파일에서 판매량이 0입니다.</span><br>` : ''}
+    ${um.length ? `<details><summary>목록에 없는 상품번호 ${fmt(um.length)}종은 제외했습니다. 빠뜨린 상품이 없는지 확인하세요.</summary>
+      <ul>${um.slice(0, 200).map(u => `<li>${esc(u.raw)} — ${fmt(u.n)}행, 수량 ${fmt(u.q)}</li>`).join('')}${um.length > 200 ? '<li>…</li>' : ''}</ul></details>` : ''}`;
+}
+let computeTimer = null;
+function scheduleCompute() { clearTimeout(computeTimer); computeTimer = setTimeout(compute, 250); }
+
+function compute() {
+  const out = $('results');
+  const valid = products.map((p, i) => ({ p, i })).filter(x => normCode(x.p.code));
+  if (!valid.length) { out.innerHTML = '<div class="empty">먼저 1단계에서 대상 상품을 등록하세요.</div>'; lastResult = null; return; }
+  if (!slots.A.length && !slots.B.length) { out.innerHTML = '<div class="empty">2단계에 파일을 넣으면 결과가 표시됩니다.</div>'; lastResult = null; return; }
+
+  const result = { A: null, B: null };
+  let html = '';
+
+  if (slots.A.length) {
+    const f = slots.A[0];
+    const res = aggregate(f, p => p.code1 || p.code);
+    renderStat(f, res);
+    const rows = valid.map(({ p, i }) => ({ name: p.name, code: p.code1 || p.code, pack: packOf(p), qty: res.qty[i], units: res.qty[i] * packOf(p) }));
+    result.A = { file: f.name, rows };
+    html += sectionA(rows, f.name);
+  }
+  if (slots.B.length) {
+    const per = slots.B.map(f => { const r = aggregate(f, p => p.code); renderStat(f, r); return r; });
+    const rows = valid.map(({ p, i }) => {
+      const qs = per.map(r => r.qty[i]);
+      const qty = qs.reduce((a, b) => a + b, 0);
+      return { name: p.name, code: p.code, pack: packOf(p), qs, qty, units: qty * packOf(p) };
+    });
+    result.B = { files: slots.B.map(f => f.name), rows };
+    html += sectionB(rows, slots.B.map(f => f.name));
+  }
+  lastResult = result;
+  out.innerHTML = html;
+}
+function groupByName(rows) {
+  const m = new Map();
+  rows.forEach(r => { const k = r.name || '(제품명 없음)'; m.set(k, (m.get(k) || 0) + r.units); });
+  return [...m.entries()];
+}
+function groupTable(rows) {
+  const g = groupByName(rows);
+  if (g.length === rows.length) return ''; // 묶을 게 없으면 생략
+  return `<h3>제품별 낱개 합계</h3><div class="scroll"><table>
+    <thead><tr><th>제품명</th><th class="num">낱개 합계</th></tr></thead>
+    <tbody>${g.map(([n, u]) => `<tr class="${u ? '' : 'zero'}"><td>${esc(n)}</td><td class="num">${fmt(u)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function sectionA(rows, fname) {
+  const tq = rows.reduce((a, r) => a + r.qty, 0), tu = rows.reduce((a, r) => a + r.units, 0);
+  return `<h3>1번 파일 <span class="hint">(${esc(fname)})</span></h3>
+    <div class="totals"><div><span>판매수량 합계</span><b class="big">${fmt(tq)}</b></div><div><span>낱개 환산 합계</span><b class="big">${fmt(tu)}</b></div></div>
+    <div class="scroll"><table>
+      <thead><tr><th>제품명</th><th>상품번호</th><th class="num">입수</th><th class="num">판매수량</th><th class="num">낱개 환산</th></tr></thead>
+      <tbody>${rows.map(r => `<tr class="${r.qty ? '' : 'zero'}"><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.pack)}</td><td class="num">${fmt(r.qty)}</td><td class="num">${fmt(r.units)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3">합계</td><td class="num">${fmt(tq)}</td><td class="num">${fmt(tu)}</td></tr></tfoot>
+    </table></div>${groupTable(rows)}`;
+}
+function sectionB(rows, fnames) {
+  const tq = rows.reduce((a, r) => a + r.qty, 0), tu = rows.reduce((a, r) => a + r.units, 0);
+  const ts = fnames.map((_, j) => rows.reduce((a, r) => a + r.qs[j], 0));
+  const short = (n) => n.length > 18 ? n.slice(0, 16) + '…' : n;
+  const warn = fnames.length !== 2 ? `<div class="notice">합산 칸에 파일이 ${fnames.length}개 들어 있습니다. 2번과 3번, 두 파일이 맞는지 확인하세요.</div>` : '';
+  return `<h3 style="margin-top:28px">2번 + 3번 파일 합산</h3>${warn}
+    <div class="totals"><div><span>판매수량 합계</span><b class="big">${fmt(tq)}</b></div><div><span>낱개 환산 합계</span><b class="big">${fmt(tu)}</b></div></div>
+    <div class="scroll"><table>
+      <thead><tr><th>제품명</th><th>상품번호</th><th class="num">입수</th>
+        ${fnames.map(n => `<th class="num" title="${esc(n)}">${esc(short(n))}</th>`).join('')}
+        <th class="num">판매수량 합계</th><th class="num">낱개 환산</th></tr></thead>
+      <tbody>${rows.map(r => `<tr class="${r.qty ? '' : 'zero'}"><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td class="num">${fmt(r.pack)}</td>
+        ${r.qs.map(q => `<td class="num">${fmt(q)}</td>`).join('')}<td class="num"><b>${fmt(r.qty)}</b></td><td class="num"><b>${fmt(r.units)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3">합계</td>${ts.map(t => `<td class="num">${fmt(t)}</td>`).join('')}<td class="num">${fmt(tq)}</td><td class="num">${fmt(tu)}</td></tr></tfoot>
+    </table></div>${groupTable(rows)}`;
+}
+
+/* ---------- 결과 저장 ---------- */
+$('btnExport').onclick = () => {
+  if (!lastResult) { alert('저장할 결과가 없습니다.'); return; }
+  const wb = XLSX.utils.book_new();
+  if (lastResult.A) {
+    const { rows, file } = lastResult.A;
+    const aoa = [['파일', file], [], ['제품명', '상품번호', '입수', '판매수량', '낱개 환산']]
+      .concat(rows.map(r => [r.name, r.code, r.pack, r.qty, r.units]))
+      .concat([['합계', '', '', rows.reduce((a, r) => a + r.qty, 0), rows.reduce((a, r) => a + r.units, 0)]])
+      .concat([[], ['제품명', '낱개 합계']], groupByName(rows));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '1번 결과');
+  }
+  if (lastResult.B) {
+    const { rows, files } = lastResult.B;
+    const aoa = [['파일', ...files], [], ['제품명', '상품번호', '입수', ...files, '판매수량 합계', '낱개 환산']]
+      .concat(rows.map(r => [r.name, r.code, r.pack, ...r.qs, r.qty, r.units]))
+      .concat([['합계', '', '', ...files.map((_, j) => rows.reduce((a, r) => a + r.qs[j], 0)), rows.reduce((a, r) => a + r.qty, 0), rows.reduce((a, r) => a + r.units, 0)]])
+      .concat([[], ['제품명', '낱개 합계']], groupByName(rows));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '2+3 합산 결과');
+  }
+  const d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  XLSX.writeFile(wb, `판매량결과_${ymd}.xlsx`);
+};
+
+renderProducts();
+compute();
+})();
+</script>
+</body>
+</html>
