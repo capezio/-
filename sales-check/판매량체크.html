@@ -155,6 +155,13 @@
       <tbody id="listB"></tbody>
     </table></div>
     <div id="noticeB"></div>
+    <div class="period" id="pwBoxB">
+      <span>2·3번 파일 암호</span>
+      <input type="password" id="pwB" placeholder="파일 암호" autocomplete="off" style="width:140px">
+      <button class="small" id="pwBSave">저장</button>
+      <button class="small link" id="pwBDel">지우기</button>
+      <span class="hint" id="pwBHint"></span>
+    </div>
 
     <div class="drop" id="dropB" data-slot="B">
       <strong>2번 · 3번 파일 2개를 여기에 끌어다 놓으세요</strong>
@@ -247,7 +254,19 @@ const DEFAULT_CFG_A = { startRow: 4, idCol: '', nameCol: 'J', qtyCol: 'N', statu
   statuses: '구매확정, 배송중, 배송완료, 수거중', typeCol: 'H', typePattern: '*도착보장*', dateCol: 'AA' };
 
 const K = { listA: 'salesCheck.listA.v2', listB: 'salesCheck.listB.v2', cfgA: 'salesCheck.cfgA.v2', map: 'salesCheck.mappings.v1' };
-const lists = { A: load(K.listA, null) || DEFAULT_LIST_A.map(x => ({ ...x })), B: load(K.listB, []) };
+const DEFAULT_LIST_B = [
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 초코맛', code: '13441247670', pack: 1 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 초코맛', code: '13761995741', pack: 2 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 곡물맛', code: '13441256008', pack: 1 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 곡물맛', code: '13761995274', pack: 2 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 흑임자맛', code: '13441261189', pack: 1 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 흑임자맛', code: '13761994807', pack: 2 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 고구마맛', code: '13895549190', pack: 1 },
+  { name: '베네틴 플랜트 프로틴 아이솔레이트 고구마맛', code: '13895550415', pack: 2 },
+  { name: '인생닭 대용량 저염 스팀 닭가슴살 오리지널 컷', code: '13848711215', pack: 1 },
+];
+const savedB = load(K.listB, null);
+const lists = { A: load(K.listA, null) || DEFAULT_LIST_A.map(x => ({ ...x })), B: savedB && savedB.length ? savedB : DEFAULT_LIST_B.map(x => ({ ...x })) };
 // 이미 저장된 목록에서 상품ID가 비어 있는 기본 제품에는 새로 받은 상품ID를 채움
 lists.A.forEach(p => {
   if (String(p.id || '').trim()) return;
@@ -297,8 +316,8 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
 /* ===== 암호 걸린 엑셀 풀기 (Excel 2010 이후 방식, ECMA-376 Agile 암호화) =====
    브라우저 내장 암호 기능(Web Crypto)만 사용. 암호와 파일 내용은 밖으로 나가지 않음. */
-const KEY_PW = 'salesCheck.pw.v1';
-let sessionPw = null; // 이번에 열려 있는 동안 쓴 암호 (2·3번 파일이 같은 암호면 다시 묻지 않음)
+const KEY_PW = { A: 'salesCheck.pw.v1', B: 'salesCheck.pw.B' }; // 1번 파일 암호와 2·3번 파일 암호는 따로 저장
+const sessionPw = { A: null, B: null }; // 이번에 열려 있는 동안 쓴 암호 (같은 칸의 파일이면 다시 묻지 않음)
 const BK_VERIFIER_INPUT = [0xfe, 0xa7, 0xd2, 0x76, 0x3b, 0x4b, 0x9e, 0x79];
 const BK_VERIFIER_VALUE = [0xd7, 0xaa, 0x0f, 0x6d, 0x30, 0x61, 0x34, 0x4e];
 const BK_KEY_VALUE = [0x14, 0x6e, 0x0b, 0xe7, 0xab, 0xac, 0xd0, 0xd6];
@@ -360,11 +379,11 @@ async function decryptAgile(cfb, info, password) {
   }
   return out;
 }
-function askPassword(fileName, wrong) {
+function askPassword(fileName, wrong, slot) {
   return new Promise((resolve) => {
     const m = $('pwModal'), input = $('pwInput');
     $('pwFile').textContent = fileName; $('pwWrong').style.display = wrong ? '' : 'none';
-    input.value = ''; $('pwRemember').checked = !!load(KEY_PW, null);
+    input.value = ''; $('pwRemember').checked = !!load(KEY_PW[slot], null);
     $('pwOk').disabled = false; $('pwOk').textContent = '열기';
     m.classList.add('show'); setTimeout(() => input.focus(), 30);
     const done = (v) => { m.classList.remove('show'); $('pwForm').onsubmit = null; $('pwCancel').onclick = null; resolve(v); };
@@ -372,28 +391,29 @@ function askPassword(fileName, wrong) {
     $('pwCancel').onclick = () => done(null);
   });
 }
-async function unlock(fileName, cfb) {
+async function unlock(fileName, cfb, slot) {
   const info = readEncryptionInfo(cfb);
   // 기억한 암호 → 이번에 쓴 암호 순서로 먼저 자동 시도
-  for (const pw of [...new Set([load(KEY_PW, null), sessionPw].filter(Boolean))]) {
+  for (const pw of [...new Set([load(KEY_PW[slot], null), sessionPw[slot]].filter(Boolean))]) {
     const out = await decryptAgile(cfb, info, pw);
-    if (out) { sessionPw = pw; return out; }
+    if (out) { sessionPw[slot] = pw; return out; }
   }
   let wrong = false;
   for (;;) {
-    const ans = await askPassword(fileName, wrong);
+    const ans = await askPassword(fileName, wrong, slot);
     if (!ans) throw new Error('암호 입력을 취소했습니다.');
     const out = await decryptAgile(cfb, info, ans.pw);
     if (out) {
-      sessionPw = ans.pw;
-      if (ans.remember) save(KEY_PW, ans.pw); else { try { localStorage.removeItem(KEY_PW); } catch {} }
+      sessionPw[slot] = ans.pw;
+      if (ans.remember) save(KEY_PW[slot], ans.pw); else { try { localStorage.removeItem(KEY_PW[slot]); } catch {} }
+      if (slot === 'B') pwBHint();
       return out;
     }
     wrong = true;
   }
 }
 
-async function readWorkbook(file) {
+async function readWorkbook(file, slot = 'A') {
   const buf = await file.arrayBuffer();
   if (/\.csv$/i.test(file.name)) {
     let text;
@@ -406,7 +426,7 @@ async function readWorkbook(file) {
   if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
     const cfb = XLSX.CFB.read(u8, { type: 'array' });
     if (XLSX.CFB.find(cfb, 'EncryptionInfo')) {
-      try { u8 = await unlock(file.name, cfb); }
+      try { u8 = await unlock(file.name, cfb, slot); }
       catch (e) {
         if (e.message === 'UNSUPPORTED') throw new Error('이 파일의 암호 방식은 지원하지 않습니다. 엑셀에서 암호를 풀고 다시 저장한 파일을 넣어 주세요.');
         throw e;
@@ -544,7 +564,7 @@ async function addFiles(slot, fileList) {
   if (slot === 'A') files.splice(1);
   for (const file of files) {
     try {
-      const wb = await readWorkbook(file);
+      const wb = await readWorkbook(file, slot);
       if (slot === 'A') {
         const sheetName = wb.SheetNames.includes('Sheet1') ? 'Sheet1' : wb.SheetNames[0];
         const f = { id: ++fileSeq, name: file.name, wb, sheetName, ws: wb.Sheets[sheetName] };
@@ -833,6 +853,18 @@ $('btnExport').onclick = () => {
   XLSX.writeFile(wb, `판매량결과_${dateToIso(new Date()).replace(/-/g, '')}.xlsx`);
 };
 
+function pwBHint() {
+  const has = !!load(KEY_PW.B, null);
+  $('pwBHint').textContent = has ? '✔ 저장됨 · 2·3번 파일은 이 암호로 자동으로 열립니다' : '한 번 저장해 두면 2·3번 파일을 넣을 때 암호를 묻지 않습니다';
+  $('pwBDel').style.display = has ? '' : 'none';
+}
+$('pwBSave').onclick = () => {
+  const v = $('pwB').value; if (!v) { $('pwB').focus(); return; }
+  save(KEY_PW.B, v); sessionPw.B = v; $('pwB').value = ''; pwBHint();
+};
+$('pwB').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pwBSave').click(); });
+$('pwBDel').onclick = () => { try { localStorage.removeItem(KEY_PW.B); } catch {} sessionPw.B = null; pwBHint(); };
+pwBHint();
 renderList('A'); renderList('B'); renderCfg(); setDefaultPeriod(); computeAll();
 })();
 </script>
