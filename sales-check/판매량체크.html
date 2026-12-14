@@ -295,7 +295,7 @@ const DEFAULT_LIST_B = [
   ['베네틴 크레아틴 모노하이드레이트 분말 파우더 무맛 300g, 1개', '13198765342'],
   ['베네틴 크레아틴 모노하이드레이트 분말 파우더 무맛 300g, 2개', '13762267441'],
   ['베네틴 크레아틴 모노하이드레이트 분말 파우더 무맛 300g, 3개', '13762268382'],
-  ['베네틴 크레아틴 모노하이드레이트 분말 파우더 무맛 300g, 4개', ''],
+  ['베네틴 크레아틴 모노하이드레이트 분말 파우더 무맛 300g, 4개', '13762269069'],
   ['베네틴 크레아틴 모노하이드레이트 분말 파우더 무맛 300g, 5개', '13762269654'],
   ['분리대두단백 식물성 소이 프로틴 비건 원물 보충제 ISP 무맛, 2kg, 1개', '10792403321'],
   ['분리대두단백 식물성 소이 프로틴 비건 원물 보충제 ISP 무맛, 1kg, 1개', '13663290936'],
@@ -313,6 +313,12 @@ lists.A.forEach(p => {
   if (d) { p.id = d.id; p.pattern = ''; }
 });
 save(K.listA, lists.A);
+lists.B.forEach(p => {
+  if (String(p.code || '').trim()) return;
+  const d = DEFAULT_LIST_B.find(x => x.code && x.name === String(p.name || '').trim());
+  if (d) p.code = d.code;
+});
+save(K.listB, lists.B);
 let cfgA = { ...DEFAULT_CFG_A, ...load(K.cfgA, {}) };
 const slots = { A: [], B: [] };
 const last = { A: null, B: null };
