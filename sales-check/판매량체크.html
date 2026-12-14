@@ -91,7 +91,7 @@
   <!-- ===================== 1번 파일 ===================== -->
   <section class="card">
     <div class="card-head">
-      <span class="tag">1번 파일</span><h2>확인 상품 판매량</h2>
+      <span class="tag">1번 파일</span><h2>토스 상품 판매량</h2>
       <span class="badge" id="countA">0개</span>
       <span class="spacer"></span>
       <button class="small" data-add="A">+ 상품 추가</button>
@@ -721,7 +721,7 @@ function computeA() {
   last.A = { file: f.name, from: $('dateFrom').value, to: $('dateTo').value, items };
   out.innerHTML = `
     <h3>결과 <span class="hint">(${esc($('dateFrom').value)} ~ ${esc($('dateTo').value)})</span></h3>
-    <div class="totals"><div><span>확인 상품 판매량 합계</span><b class="big">${fmt(total)}</b></div></div>
+    <div class="totals"><div><span>토스 상품 판매량 합계</span><b class="big">${fmt(total)}</b></div></div>
     <div class="scroll"><table>
       <thead><tr><th>제품명</th><th>찾은 기준</th><th class="num">판매량</th></tr></thead>
       <tbody>${items.map(x => `<tr class="${x.qty ? '' : 'zero'}"><td>${esc(x.p.name)}</td>
