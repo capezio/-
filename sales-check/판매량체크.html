@@ -221,8 +221,8 @@ const DEFAULT_LIST_A = [
   { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 초코맛', id: '529207325', pattern: '' },
   { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 곡물맛', id: '529218225', pattern: '' },
   { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 흑임자맛', id: '529230141', pattern: '' },
-  { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 고구마맛', id: '', pattern: '*베네틴*플랜트*아이솔레이트*고구마맛*' },
-  { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 커피우유맛', id: '', pattern: '*베네틴*플랜트*아이솔레이트*커피우유맛*' },
+  { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 고구마맛', id: '877810549', pattern: '' },
+  { name: '베네틴 플랜트 프로틴 단백질 쉐이크 아이솔레이트 커피우유맛', id: '891519339', pattern: '' },
   { name: '인생닭 대용량 저염 스팀 닭가슴살 오리지널 컷', id: '867780811', pattern: '' },
 ];
 // 기존 수식: =SUM(SUMIFS(N, D,{"구매확정","배송중","배송완료","수거중"}, H,"*도착보장*", J,"*...*", AA,">="&시작일, AA,"<"&오늘))
@@ -231,6 +231,13 @@ const DEFAULT_CFG_A = { startRow: 4, idCol: '', nameCol: 'J', qtyCol: 'N', statu
 
 const K = { listA: 'salesCheck.listA.v2', listB: 'salesCheck.listB.v2', cfgA: 'salesCheck.cfgA.v2', map: 'salesCheck.mappings.v1' };
 const lists = { A: load(K.listA, null) || DEFAULT_LIST_A.map(x => ({ ...x })), B: load(K.listB, []) };
+// 이미 저장된 목록에서 상품ID가 비어 있는 기본 제품에는 새로 받은 상품ID를 채움
+lists.A.forEach(p => {
+  if (String(p.id || '').trim()) return;
+  const d = DEFAULT_LIST_A.find(x => x.id && x.name === p.name);
+  if (d) { p.id = d.id; p.pattern = ''; }
+});
+save(K.listA, lists.A);
 let cfgA = { ...DEFAULT_CFG_A, ...load(K.cfgA, {}) };
 let mappings = load(K.map, {});
 const slots = { A: [], B: [] };
