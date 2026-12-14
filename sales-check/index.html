@@ -179,6 +179,23 @@
   </div>
 </div>
 
+<div class="modal-bg" id="pwModal">
+  <form class="modal" id="pwForm" autocomplete="off">
+    <h2>암호가 걸린 파일입니다</h2>
+    <p class="hint" id="pwFile" style="word-break:break-all"></p>
+    <p class="notice" id="pwWrong" style="display:none">암호가 맞지 않습니다. 다시 입력하세요.</p>
+    <input type="password" id="pwInput" placeholder="파일 암호" style="width:100%; margin-top:6px">
+    <label class="hint" style="display:flex; gap:6px; align-items:center; margin-top:10px">
+      <input type="checkbox" id="pwRemember"> 이 컴퓨터의 브라우저에 암호 기억하기 (여러 사람이 같이 쓰는 PC에서는 체크하지 마세요)
+    </label>
+    <p class="hint" style="margin-bottom:0">암호는 이 컴퓨터 안에서 파일을 여는 데만 쓰이고, 어디로도 전송되지 않습니다.</p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px">
+      <button type="button" id="pwCancel">취소</button>
+      <button type="submit" class="primary" id="pwOk">열기</button>
+    </div>
+  </form>
+</div>
+
 <script src="xlsx.full.min.js"></script>
 <script>
 if (typeof XLSX === 'undefined') {
@@ -256,6 +273,104 @@ const isoToKey = (s) => s ? Number(s.replace(/-/g, '')) : null;
 const dateToIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
+/* ===== 암호 걸린 엑셀 풀기 (Excel 2010 이후 방식, ECMA-376 Agile 암호화) =====
+   브라우저 내장 암호 기능(Web Crypto)만 사용. 암호와 파일 내용은 밖으로 나가지 않음. */
+const KEY_PW = 'salesCheck.pw.v1';
+let sessionPw = null; // 이번에 열려 있는 동안 쓴 암호 (2·3번 파일이 같은 암호면 다시 묻지 않음)
+const BK_VERIFIER_INPUT = [0xfe, 0xa7, 0xd2, 0x76, 0x3b, 0x4b, 0x9e, 0x79];
+const BK_VERIFIER_VALUE = [0xd7, 0xaa, 0x0f, 0x6d, 0x30, 0x61, 0x34, 0x4e];
+const BK_KEY_VALUE = [0x14, 0x6e, 0x0b, 0xe7, 0xab, 0xac, 0xd0, 0xd6];
+const HASHES = { SHA1: 'SHA-1', 'SHA-1': 'SHA-1', SHA256: 'SHA-256', 'SHA-256': 'SHA-256', SHA384: 'SHA-384', 'SHA-384': 'SHA-384', SHA512: 'SHA-512', 'SHA-512': 'SHA-512' };
+const b64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const le32 = (i) => new Uint8Array([i & 255, (i >>> 8) & 255, (i >>> 16) & 255, (i >>> 24) & 255]);
+function concat(...parts) { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+function fixLen(b, n, pad) { if (b.length >= n) return b.slice(0, n); const o = new Uint8Array(n).fill(pad); o.set(b); return o; }
+async function hash(alg, ...parts) { return new Uint8Array(await crypto.subtle.digest(alg, concat(...parts.map(p => Uint8Array.from(p))))); }
+const aesKey = (raw) => crypto.subtle.importKey('raw', raw, 'AES-CBC', false, ['encrypt', 'decrypt']);
+// 패딩 없는 AES-CBC 복호화: Web Crypto는 PKCS#7 패딩을 요구하므로 올바른 패딩 블록을 만들어 붙인 뒤 복호화
+async function aesRaw(key, iv, data) {
+  const pad = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: data.slice(-16) }, key, new Uint8Array(16).fill(16))).slice(0, 16);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, concat(data, pad)));
+}
+function cfbStream(cfb, name) { const e = XLSX.CFB.find(cfb, name); return e && e.content ? Uint8Array.from(e.content) : null; }
+function readEncryptionInfo(cfb) {
+  const info = cfbStream(cfb, 'EncryptionInfo');
+  if (!info) throw new Error('암호 정보를 찾을 수 없습니다.');
+  const major = info[0] | (info[1] << 8), minor = info[2] | (info[3] << 8);
+  if (!(major === 4 && minor === 4)) throw new Error('UNSUPPORTED');
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(info.slice(8)).replace(/\0+$/, ''), 'application/xml');
+  const kd = doc.getElementsByTagNameNS('*', 'keyData')[0], ek = doc.getElementsByTagNameNS('*', 'encryptedKey')[0];
+  if (!kd || !ek) throw new Error('UNSUPPORTED');
+  const a = (el, n) => el.getAttribute(n);
+  return {
+    kd: { salt: b64(a(kd, 'saltValue')), hash: HASHES[a(kd, 'hashAlgorithm')], blockSize: +a(kd, 'blockSize'), keyBits: +a(kd, 'keyBits'), cipher: a(kd, 'cipherAlgorithm') },
+    ek: { salt: b64(a(ek, 'saltValue')), hash: HASHES[a(ek, 'hashAlgorithm')], blockSize: +a(ek, 'blockSize'), keyBits: +a(ek, 'keyBits'), hashSize: +a(ek, 'hashSize'),
+      spin: +a(ek, 'spinCount'), cipher: a(ek, 'cipherAlgorithm'),
+      vIn: b64(a(ek, 'encryptedVerifierHashInput')), vVal: b64(a(ek, 'encryptedVerifierHashValue')), keyVal: b64(a(ek, 'encryptedKeyValue')) },
+  };
+}
+async function decryptAgile(cfb, info, password) {
+  const { kd, ek } = info;
+  if (kd.cipher !== 'AES' || ek.cipher !== 'AES' || !kd.hash || !ek.hash) throw new Error('UNSUPPORTED');
+  const pw = new Uint8Array(password.length * 2);
+  for (let i = 0; i < password.length; i++) { const c = password.charCodeAt(i); pw[i * 2] = c & 255; pw[i * 2 + 1] = c >> 8; }
+  let h = await hash(ek.hash, ek.salt, pw);
+  for (let i = 0; i < ek.spin; i++) h = await hash(ek.hash, le32(i), h);
+  const derive = async (bk) => aesKey(fixLen(await hash(ek.hash, h, bk), ek.keyBits / 8, 0x36));
+  const iv = fixLen(ek.salt, ek.blockSize, 0x36);
+  // 암호 확인
+  const vIn = (await aesRaw(await derive(BK_VERIFIER_INPUT), iv, ek.vIn)).slice(0, ek.salt.length);
+  const vVal = (await aesRaw(await derive(BK_VERIFIER_VALUE), iv, ek.vVal)).slice(0, ek.hashSize || 64);
+  const check = await hash(ek.hash, vIn);
+  if (check.length < vVal.length || vVal.some((b, i) => b !== check[i])) return null; // 암호 틀림
+  // 파일 내용 복호화 (4096바이트 단위)
+  const key = await aesKey((await aesRaw(await derive(BK_KEY_VALUE), iv, ek.keyVal)).slice(0, kd.keyBits / 8));
+  const pkg = cfbStream(cfb, 'EncryptedPackage');
+  const size = pkg[0] + pkg[1] * 2 ** 8 + pkg[2] * 2 ** 16 + pkg[3] * 2 ** 24 + (pkg[4] + pkg[5] * 2 ** 8 + pkg[6] * 2 ** 16 + pkg[7] * 2 ** 24) * 2 ** 32;
+  const data = pkg.subarray(8), out = new Uint8Array(size);
+  for (let i = 0, pos = 0; pos < size; i++) {
+    const seg = data.subarray(i * 4096, Math.min((i + 1) * 4096, data.length));
+    const usable = seg.subarray(0, seg.length - (seg.length % 16));
+    if (!usable.length) break;
+    const segIv = fixLen(await hash(kd.hash, kd.salt, le32(i)), kd.blockSize, 0x36);
+    const dec = await aesRaw(key, segIv, usable);
+    out.set(dec.subarray(0, Math.min(dec.length, size - pos)), pos); pos += dec.length;
+  }
+  return out;
+}
+function askPassword(fileName, wrong) {
+  return new Promise((resolve) => {
+    const m = $('pwModal'), input = $('pwInput');
+    $('pwFile').textContent = fileName; $('pwWrong').style.display = wrong ? '' : 'none';
+    input.value = ''; $('pwRemember').checked = !!load(KEY_PW, null);
+    $('pwOk').disabled = false; $('pwOk').textContent = '열기';
+    m.classList.add('show'); setTimeout(() => input.focus(), 30);
+    const done = (v) => { m.classList.remove('show'); $('pwForm').onsubmit = null; $('pwCancel').onclick = null; resolve(v); };
+    $('pwForm').onsubmit = (e) => { e.preventDefault(); if (input.value) done({ pw: input.value, remember: $('pwRemember').checked }); };
+    $('pwCancel').onclick = () => done(null);
+  });
+}
+async function unlock(fileName, cfb) {
+  const info = readEncryptionInfo(cfb);
+  // 기억한 암호 → 이번에 쓴 암호 순서로 먼저 자동 시도
+  for (const pw of [...new Set([load(KEY_PW, null), sessionPw].filter(Boolean))]) {
+    const out = await decryptAgile(cfb, info, pw);
+    if (out) { sessionPw = pw; return out; }
+  }
+  let wrong = false;
+  for (;;) {
+    const ans = await askPassword(fileName, wrong);
+    if (!ans) throw new Error('암호 입력을 취소했습니다.');
+    const out = await decryptAgile(cfb, info, ans.pw);
+    if (out) {
+      sessionPw = ans.pw;
+      if (ans.remember) save(KEY_PW, ans.pw); else { try { localStorage.removeItem(KEY_PW); } catch {} }
+      return out;
+    }
+    wrong = true;
+  }
+}
+
 async function readWorkbook(file) {
   const buf = await file.arrayBuffer();
   if (/\.csv$/i.test(file.name)) {
@@ -264,7 +379,23 @@ async function readWorkbook(file) {
     catch { text = new TextDecoder('euc-kr').decode(buf); } // 한글 CSV(CP949)
     return XLSX.read(text.replace(/^﻿/, ''), { type: 'string', raw: true });
   }
-  return XLSX.read(buf, { type: 'array' });
+  let u8 = new Uint8Array(buf);
+  // 암호가 걸린 xlsx는 OLE 컨테이너(D0 CF 11 E0) 안에 EncryptionInfo가 들어 있음
+  if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
+    const cfb = XLSX.CFB.read(u8, { type: 'array' });
+    if (XLSX.CFB.find(cfb, 'EncryptionInfo')) {
+      try { u8 = await unlock(file.name, cfb); }
+      catch (e) {
+        if (e.message === 'UNSUPPORTED') throw new Error('이 파일의 암호 방식은 지원하지 않습니다. 엑셀에서 암호를 풀고 다시 저장한 파일을 넣어 주세요.');
+        throw e;
+      }
+    }
+  }
+  try { return XLSX.read(u8, { type: 'array' }); }
+  catch (e) {
+    if (/password|encrypt/i.test(e.message)) throw new Error('암호가 걸린 파일인데 이 방식의 암호는 풀 수 없습니다. 엑셀에서 암호를 풀고 다시 저장한 파일을 넣어 주세요.');
+    throw e;
+  }
 }
 function cellVal(ws, r, c) { if (c < 0) return ''; const cell = ws[XLSX.utils.encode_cell({ r, c })]; return cell ? cell.v : ''; }
 function cellText(ws, r, c) { if (c < 0) return ''; const cell = ws[XLSX.utils.encode_cell({ r, c })]; return cell ? String(cell.w ?? cell.v ?? '').trim() : ''; }
@@ -403,7 +534,7 @@ async function addFiles(slot, fileList) {
         setupColumnsB(f);
         slots.B.push(f);
       }
-    } catch (err) { alert(`“${file.name}” 파일을 읽지 못했습니다.\n${err.message}`); }
+    } catch (err) { if (err.message !== '암호 입력을 취소했습니다.') alert(`“${file.name}” 파일을 읽지 못했습니다.\n${err.message}`); }
   }
   renderFiles(slot); slot === 'A' ? computeA() : computeB();
 }
