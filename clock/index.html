@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="내 시계">
+  <meta name="theme-color" content="#0b0b0c">
+  <title>내 시계</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-512.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="now" id="now">--:--</div>
+    <div class="date" id="date"></div>
+  </header>
+
+  <main>
+    <!-- 알람 -->
+    <section class="view" id="view-alarm">
+      <h2 class="label">몇 분 뒤에</h2>
+      <div class="chips" id="relChips"></div>
+
+      <h2 class="label">자주 쓰는 시간 <span class="hint">길게 누르면 삭제</span></h2>
+      <div class="chips" id="favChips"></div>
+
+      <h2 class="label">직접 맞추기</h2>
+      <div class="picker">
+        <div class="col">
+          <button class="step" data-step="h+">▲</button>
+          <div class="digits" id="pickH">07</div>
+          <button class="step" data-step="h-">▼</button>
+        </div>
+        <div class="colon">:</div>
+        <div class="col">
+          <button class="step" data-step="m+">▲</button>
+          <div class="digits" id="pickM">00</div>
+          <button class="step" data-step="m-">▼</button>
+        </div>
+      </div>
+      <div class="picker-info" id="pickInfo"></div>
+      <div class="row">
+        <button class="primary" id="setAlarm">알람 맞추기</button>
+        <button class="ghost" id="addFav" title="자주 쓰는 시간에 추가">☆</button>
+      </div>
+
+      <h2 class="label">최근 맞춘 알람</h2>
+      <ul class="list" id="recent"></ul>
+    </section>
+
+    <!-- 타이머 -->
+    <section class="view" id="view-timer" hidden>
+      <h2 class="label">바로 시작</h2>
+      <div class="chips" id="timerChips"></div>
+
+      <h2 class="label">직접 입력</h2>
+      <div class="row">
+        <div class="mini-picker">
+          <button class="step sm" data-tstep="m-">−</button>
+          <div class="digits sm" id="tMin">5분</div>
+          <button class="step sm" data-tstep="m+">+</button>
+        </div>
+        <button class="primary" id="startTimer">시작</button>
+      </div>
+
+      <ul class="timers" id="timers"></ul>
+      <p class="note">⚠️ 타이머는 이 앱이 화면에 켜져 있을 때 소리가 나요. 실행 중에는 화면이 꺼지지 않게 유지해요.</p>
+    </section>
+
+    <!-- 스톱워치 -->
+    <section class="view" id="view-stopwatch" hidden>
+      <div class="sw-display" id="swDisplay">00:00.00</div>
+      <div class="row center">
+        <button class="round ghost" id="swLap">랩</button>
+        <button class="round primary" id="swToggle">시작</button>
+      </div>
+      <ul class="list laps" id="laps"></ul>
+    </section>
+
+    <!-- 설정 -->
+    <section class="view" id="view-setup" hidden>
+      <h2 class="label">알람이 진짜로 울리게 하는 설정 (처음 한 번만)</h2>
+      <div class="card">
+        <p>이 앱은 알람 화면만 쉽게 만들어 주고, <b>실제 알람은 아이폰 기본 시계 앱에 만들어요.</b> 그래서 폰이 잠겨 있어도 확실히 울려요. 그러려면 아이폰 <b>단축어</b> 앱에 아래 단축어를 하나 만들어야 해요.</p>
+        <ol class="steps">
+          <li><b>단축어</b> 앱 열기 → 오른쪽 위 <b>＋</b></li>
+          <li>맨 위 이름을 <b class="code" id="scName">빠른알람</b> 으로 바꾸기 (띄어쓰기 없이 똑같이)</li>
+          <li><b>동작 추가</b> → 검색창에 <b>알람 생성</b> 입력 → 선택</li>
+          <li>동작 안의 <b>시간</b>(파란 글씨)을 탭 → <b>변수 선택</b> → <b>단축어 입력</b> 선택</li>
+          <li>원하면 레이블에 "빠른알람"처럼 이름 넣기</li>
+          <li>맨 위에 <b>"입력 받기"</b> 블록이 자동으로 생기면 그대로 두면 돼요</li>
+          <li><b>완료</b> 누르기</li>
+        </ol>
+        <p>설정이 끝나면 아래 버튼으로 테스트해 보세요. 1분 뒤 알람이 기본 시계 앱에 생기면 성공!</p>
+        <button class="primary wide" id="testAlarm">1분 뒤 알람으로 테스트</button>
+        <p class="note">처음 실행할 때 "단축어가 시계에 접근하도록 허용할까요?"라고 물으면 <b>항상 허용</b>을 눌러 주세요. 알람을 끄거나 지울 때는 기본 시계 앱에서 하면 돼요.</p>
+      </div>
+
+      <h2 class="label">홈 화면에 추가</h2>
+      <div class="card">
+        <p>사파리에서 이 페이지를 연 뒤 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.</p>
+      </div>
+
+      <h2 class="label">소리</h2>
+      <div class="card">
+        <button class="ghost wide" id="testSound">타이머 소리 미리 듣기</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="alarm" class="active"><span class="ico">⏰</span>알람</button>
+    <button data-view="timer"><span class="ico">⏳</span>타이머</button>
+    <button data-view="stopwatch"><span class="ico">⏱</span>스톱워치</button>
+    <button data-view="setup"><span class="ico">⚙️</span>설정</button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+  <div class="ringing" id="ringing" hidden>
+    <div class="ring-title">⏳ 타이머 끝!</div>
+    <div class="ring-sub" id="ringSub"></div>
+    <button class="primary wide" id="stopRing">끄기</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
